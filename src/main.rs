@@ -84,10 +84,7 @@ mod tests {
     #[test]
     fn parse_ports_logic() {
         let s = "22, 80,443, invalid,8443";
-        let ports: Vec<u16> = s
-            .split(',')
-            .filter_map(|p| p.trim().parse().ok())
-            .collect();
+        let ports: Vec<u16> = s.split(',').filter_map(|p| p.trim().parse().ok()).collect();
         assert_eq!(ports, vec![22, 80, 443, 8443]);
     }
 }
