@@ -395,7 +395,9 @@ mod tests {
     #[test]
     fn enforces_timeout_and_concurrency_bounds() {
         assert!(parse_config(&["--timeout-ms".into(), "0".into(), "localhost".into()]).is_err());
-        assert!(parse_config(&["--timeout-ms".into(), "10001".into(), "localhost".into()]).is_err());
+        assert!(
+            parse_config(&["--timeout-ms".into(), "10001".into(), "localhost".into()]).is_err()
+        );
         assert!(parse_config(&["--concurrency".into(), "65".into(), "localhost".into()]).is_err());
         assert!(parse_config(&["--concurrency".into(), "0".into(), "localhost".into()]).is_err());
     }
