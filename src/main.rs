@@ -91,7 +91,9 @@ fn parse_ports(spec: &str) -> Result<Vec<u16>, String> {
             }
             ports.insert(port);
             if ports.len() > MAX_PORTS {
-                return Err(format!("a scan may contain at most {MAX_PORTS} unique ports"));
+                return Err(format!(
+                    "a scan may contain at most {MAX_PORTS} unique ports"
+                ));
             }
         }
     }
