@@ -72,18 +72,20 @@ fn parse_ports(spec: &str) -> Result<Vec<u16>, String> {
                 return Err(format!("invalid port range: {part}"));
             }
             if usize::from(end - start) + 1 > MAX_PORTS {
-                return Err(format!("a port range may contain at most {MAX_PORTS} ports"));
+                return Err(format!(
+                    "a port range may contain at most {MAX_PORTS} ports"
+                ));
             }
             for port in start..=end {
                 ports.insert(port);
                 if ports.len() > MAX_PORTS {
-                    return Err(format!("a scan may contain at most {MAX_PORTS} unique ports"));
+                    return Err(format!(
+                        "a scan may contain at most {MAX_PORTS} unique ports"
+                    ));
                 }
             }
         } else {
-            let port: u16 = part
-                .parse()
-                .map_err(|_| format!("invalid port: {part}"))?;
+            let port: u16 = part.parse().map_err(|_| format!("invalid port: {part}"))?;
             if port == 0 {
                 return Err("port 0 is not a valid TCP destination".to_owned());
             }
@@ -131,11 +133,8 @@ fn parse_config(args: &[String]) -> Result<Option<Config>, String> {
             "--concurrency" => {
                 index += 1;
                 let value = args.get(index).ok_or("--concurrency requires a value")?;
-                concurrency = parse_positive_u64(
-                    value,
-                    "concurrency",
-                    MAX_CONCURRENCY as u64,
-                )? as usize;
+                concurrency =
+                    parse_positive_u64(value, "concurrency", MAX_CONCURRENCY as u64)? as usize;
             }
             value if value.starts_with('-') => {
                 return Err(format!("unknown option: {value}"));
@@ -182,9 +181,10 @@ fn print_help() {
 
 fn resolve_host(host: &str) -> Result<Vec<IpAddr>, String> {
     let mut addresses = BTreeSet::new();
-    for address in (host, 0).to_socket_addrs().map_err(|error| {
-        format!("could not resolve {host:?}: {error}")
-    })? {
+    for address in (host, 0)
+        .to_socket_addrs()
+        .map_err(|error| format!("could not resolve {host:?}: {error}"))?
+    {
         addresses.insert(address.ip());
     }
     if addresses.is_empty() {
@@ -193,11 +193,7 @@ fn resolve_host(host: &str) -> Result<Vec<IpAddr>, String> {
     Ok(addresses.into_iter().collect())
 }
 
-fn probe_port(
-    addresses: &[IpAddr],
-    port: u16,
-    timeout: Duration,
-) -> ProbeResult {
+fn probe_port(addresses: &[IpAddr], port: u16, timeout: Duration) -> ProbeResult {
     let mut saw_refused = false;
     let mut saw_timeout = false;
 
@@ -333,7 +329,11 @@ fn run(args: &[String]) -> Result<(), String> {
     if config.json {
         print_json(&config.host, &results);
     } else {
-        println!("NETPROBE  {}  ({} resolved address(es))", config.host, addresses.len());
+        println!(
+            "NETPROBE  {}  ({} resolved address(es))",
+            config.host,
+            addresses.len()
+        );
         println!("────────────────────────────────────────────────");
         for result in &results {
             match result.status {
@@ -351,7 +351,10 @@ fn run(args: &[String]) -> Result<(), String> {
         println!("────────────────────────────────────────────────");
         println!(
             "{} open / {} checked",
-            results.iter().filter(|result| result.status == PortStatus::Open).count(),
+            results
+                .iter()
+                .filter(|result| result.status == PortStatus::Open)
+                .count(),
             results.len()
         );
     }
@@ -389,16 +392,28 @@ mod tests {
 
     #[test]
     fn enforces_timeout_and_concurrency_bounds() {
-        assert!(parse_config(&["--timeout-ms".into(), "0".into(), "localhost".into()]).is_err());
-        assert!(parse_config(&["--timeout-ms".into(), "10001".into(), "localhost".into()]).is_err());
-        assert!(parse_config(&["--concurrency".into(), "65".into(), "localhost".into()]).is_err());
-        assert!(parse_config(&["--concurrency".into(), "0".into(), "localhost".into()]).is_err());
+        assert!(
+            parse_config(&["--timeout-ms".into(), "0".into(), "localhost".into()]).is_err()
+        );
+        assert!(
+            parse_config(&["--timeout-ms".into(), "10001".into(), "localhost".into()]).is_err()
+        );
+        assert!(
+            parse_config(&["--concurrency".into(), "65".into(), "localhost".into()]).is_err()
+        );
+        assert!(
+            parse_config(&["--concurrency".into(), "0".into(), "localhost".into()]).is_err()
+        );
     }
 
     #[test]
     fn resolves_ipv4_and_ipv6_loopback() {
-        assert!(resolve_host("127.0.0.1").unwrap().contains(&IpAddr::V4(Ipv4Addr::LOCALHOST)));
-        assert!(resolve_host("::1").unwrap().contains(&IpAddr::V6(std::net::Ipv6Addr::LOCALHOST)));
+        assert!(resolve_host("127.0.0.1")
+            .unwrap()
+            .contains(&IpAddr::V4(Ipv4Addr::LOCALHOST)));
+        assert!(resolve_host("::1")
+            .unwrap()
+            .contains(&IpAddr::V6(std::net::Ipv6Addr::LOCALHOST)));
     }
 
     #[test]
