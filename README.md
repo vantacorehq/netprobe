@@ -1,22 +1,9 @@
 # netprobe
 
-**Zero-dependency network & security scanner.**
+**Bounded TCP reachability diagnostics in one dependency-free Rust binary.**
 
-Ports · SSL certificate expiry · DNS · Latency
-
-Pure Rust. One binary. No crates.
-
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-
----
-
-## Why people use it
-
-- One static binary you can drop on any Linux/macOS box
-- No dependency hell
-- Fast connect-timeout port scan
-- Clean, readable ANSI output
-- Easy to extend (cert parsing, raw DNS, etc.)
+Resolve a host through the system resolver, probe a selected set of TCP ports,
+and get ordered text or JSON results. IPv4 and IPv6 addresses are supported.
 
 ## Install
 
@@ -24,54 +11,79 @@ Pure Rust. One binary. No crates.
 cargo install --git https://github.com/vantacorehq/netprobe
 ```
 
-or just
+Or run from a checkout:
 
 ```bash
-cargo run --release -- example.com 22,80,443
+cargo run --release -- example.com 80,443,8000-8005
 ```
 
 ## Usage
 
+```text
+netprobe [OPTIONS] <host> [ports]
+
+Options:
+  --timeout-ms N   Connect timeout, 1..=10000 (default 800)
+  --concurrency N  Parallel probes, 1..=64 (default 16)
+  --json           Emit machine-readable JSON
+  -h, --help       Show help
+```
+
+Ports accept comma-separated values and ranges. Duplicate ports are removed,
+results preserve ascending port order, and a scan is limited to 256 unique
+ports.
+
+Examples:
+
 ```bash
-# default ports 22,80,443,8080,8443
+# Default diagnostic ports
 netprobe example.com
 
-# custom ports
-netprobe 10.0.0.5 22,80,443,3306,5432,6379
+# A small explicit set
+netprobe api.example.com 80,443,8080
 
-# single port
-netprobe api.example.com 443
+# Bounded range with a longer connect timeout
+netprobe --timeout-ms 1500 --concurrency 8 192.0.2.10 8000-8015
+
+# Machine-readable output
+netprobe --json example.com 80,443
 ```
 
-Example output:
+## Result states
 
-```
-NETPROBE  example.com
-──────────────────────────────
-  OPEN    22    41 ms
-  OPEN    80    18 ms
-  OPEN   443    22 ms
-  closed  8080
-  closed  8443
-──────────────────────────────
-```
+| State | Meaning |
+|---|---|
+| `open` | A TCP connection completed |
+| `closed` | The destination actively refused the connection |
+| `timed_out` | The connection attempt exceeded the configured timeout |
+| `unreachable` | No address produced a conclusive TCP result |
 
-## Features
+For multi-address hostnames, a port is marked open if any resolved address
+accepts the connection. The output includes the address that accepted it.
 
-| Feature | Status |
-|---------|--------|
-| TCP connect scan | ✅ |
-| Configurable timeout | ✅ |
-| Latency measurement | ✅ |
-| SSL/TLS probe hooks | ready for extension |
-| DNS helpers | easy to add |
-| Zero dependencies | ✅ |
+## Design limits
 
-## Tests
+- Uses ordinary TCP connect calls; it does not send raw packets.
+- Concurrency, timeout and total port count are bounded.
+- DNS resolution uses the operating system resolver.
+- No TLS certificate inspection, UDP probing, service fingerprinting, stealth
+  mode or vulnerability exploitation is implemented.
+- This is a reachability diagnostic, not a complete security audit.
+
+Only scan hosts and networks you own or have explicit permission to test.
+
+## Development
 
 ```bash
-cargo test
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+cargo test --all-targets
+cargo test --release --all-targets
 ```
+
+Tests cover port parsing and limits, IPv4/IPv6 resolution, an actual local TCP
+listener, concurrent result ordering and JSON escaping. They do not scan
+external hosts.
 
 ## License
 
