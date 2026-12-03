@@ -251,7 +251,7 @@ fn probe_port(addresses: &[SocketAddr], port: u16, timeout: Duration) -> ProbeRe
 }
 
 fn scan_ports(
-    addresses: &[IpAddr],
+    addresses: &[SocketAddr],
     ports: &[u16],
     timeout: Duration,
     concurrency: usize,
