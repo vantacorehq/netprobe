@@ -195,9 +195,20 @@ fn resolve_host(host: &str) -> Result<Vec<IpAddr>, String> {
     Ok(addresses.into_iter().collect())
 }
 
+fn classify_failures(saw_refused: bool, saw_timeout: bool, saw_other: bool) -> PortStatus {
+    if saw_timeout {
+        PortStatus::TimedOut
+    } else if saw_refused && !saw_other {
+        PortStatus::Closed
+    } else {
+        PortStatus::Unreachable
+    }
+}
+
 fn probe_port(addresses: &[IpAddr], port: u16, timeout: Duration) -> ProbeResult {
     let mut saw_refused = false;
     let mut saw_timeout = false;
+    let mut saw_other = false;
 
     for ip in addresses {
         let address = SocketAddr::new(*ip, port);
@@ -223,17 +234,11 @@ fn probe_port(addresses: &[IpAddr], port: u16, timeout: Duration) -> ProbeResult
             {
                 saw_timeout = true;
             }
-            Err(_) => {}
+            Err(_) => saw_other = true,
         }
     }
 
-    let status = if saw_timeout {
-        PortStatus::TimedOut
-    } else if saw_refused {
-        PortStatus::Closed
-    } else {
-        PortStatus::Unreachable
-    };
+    let status = classify_failures(saw_refused, saw_timeout, saw_other);
     ProbeResult {
         port,
         status,
@@ -410,6 +415,14 @@ mod tests {
         assert!(resolve_host("::1")
             .unwrap()
             .contains(&IpAddr::V6(std::net::Ipv6Addr::LOCALHOST)));
+    }
+
+    #[test]
+    fn mixed_address_failures_are_not_reported_as_fully_closed() {
+        assert_eq!(classify_failures(true, false, false), PortStatus::Closed);
+        assert_eq!(classify_failures(true, false, true), PortStatus::Unreachable);
+        assert_eq!(classify_failures(true, true, false), PortStatus::TimedOut);
+        assert_eq!(classify_failures(false, false, true), PortStatus::Unreachable);
     }
 
     #[test]
