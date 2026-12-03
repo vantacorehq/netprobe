@@ -420,9 +420,15 @@ mod tests {
     #[test]
     fn mixed_address_failures_are_not_reported_as_fully_closed() {
         assert_eq!(classify_failures(true, false, false), PortStatus::Closed);
-        assert_eq!(classify_failures(true, false, true), PortStatus::Unreachable);
+        assert_eq!(
+            classify_failures(true, false, true),
+            PortStatus::Unreachable
+        );
         assert_eq!(classify_failures(true, true, false), PortStatus::TimedOut);
-        assert_eq!(classify_failures(false, false, true), PortStatus::Unreachable);
+        assert_eq!(
+            classify_failures(false, false, true),
+            PortStatus::Unreachable
+        );
     }
 
     #[test]
