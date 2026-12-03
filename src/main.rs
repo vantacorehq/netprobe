@@ -181,13 +181,15 @@ fn print_help() {
     );
 }
 
-fn resolve_host(host: &str) -> Result<Vec<IpAddr>, String> {
+fn resolve_host(host: &str) -> Result<Vec<SocketAddr>, String> {
     let mut addresses = BTreeSet::new();
     for address in (host, 0)
         .to_socket_addrs()
         .map_err(|error| format!("could not resolve {host:?}: {error}"))?
     {
-        addresses.insert(address.ip());
+        // Keep IPv6 flow/scope metadata; rebuilding from IpAddr loses the
+        // interface scope required by link-local destinations.
+        addresses.insert(address);
     }
     if addresses.is_empty() {
         return Err(format!("no addresses resolved for {host:?}"));
@@ -205,13 +207,14 @@ fn classify_failures(saw_refused: bool, saw_timeout: bool, saw_other: bool) -> P
     }
 }
 
-fn probe_port(addresses: &[IpAddr], port: u16, timeout: Duration) -> ProbeResult {
+fn probe_port(addresses: &[SocketAddr], port: u16, timeout: Duration) -> ProbeResult {
     let mut saw_refused = false;
     let mut saw_timeout = false;
     let mut saw_other = false;
 
     for ip in addresses {
-        let address = SocketAddr::new(*ip, port);
+        let mut address = *ip;
+        address.set_port(port);
         let started = Instant::now();
         match TcpStream::connect_timeout(&address, timeout) {
             Ok(stream) => {
@@ -411,10 +414,32 @@ mod tests {
     fn resolves_ipv4_and_ipv6_loopback() {
         assert!(resolve_host("127.0.0.1")
             .unwrap()
-            .contains(&IpAddr::V4(Ipv4Addr::LOCALHOST)));
+            .iter()
+            .any(|address| address.ip() == IpAddr::V4(Ipv4Addr::LOCALHOST)));
         assert!(resolve_host("::1")
             .unwrap()
-            .contains(&IpAddr::V6(std::net::Ipv6Addr::LOCALHOST)));
+            .iter()
+            .any(|address| address.ip() == IpAddr::V6(std::net::Ipv6Addr::LOCALHOST)));
+    }
+
+    #[test]
+    fn changing_port_preserves_ipv6_scope_metadata() {
+        let scoped = SocketAddr::V6(std::net::SocketAddrV6::new(
+            "fe80::1".parse().unwrap(),
+            0,
+            7,
+            3,
+        ));
+        let mut destination = scoped;
+        destination.set_port(443);
+        match destination {
+            SocketAddr::V6(address) => {
+                assert_eq!(address.port(), 443);
+                assert_eq!(address.flowinfo(), 7);
+                assert_eq!(address.scope_id(), 3);
+            }
+            SocketAddr::V4(_) => panic!("IPv6 address changed family"),
+        }
     }
 
     #[test]
@@ -436,7 +461,7 @@ mod tests {
         let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
         let result = probe_port(
-            &[IpAddr::V4(Ipv4Addr::LOCALHOST)],
+            &[SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0)],
             port,
             Duration::from_millis(500),
         );
@@ -451,7 +476,7 @@ mod tests {
         let open_port = listener.local_addr().unwrap().port();
         let ports = vec![open_port, 1, 2];
         let results = scan_ports(
-            &[IpAddr::V4(Ipv4Addr::LOCALHOST)],
+            &[SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0)],
             &ports,
             Duration::from_millis(250),
             3,
