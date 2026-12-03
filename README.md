@@ -3,7 +3,8 @@
 **Bounded TCP reachability diagnostics in one dependency-free Rust binary.**
 
 Resolve a host through the system resolver, probe a selected set of TCP ports,
-and get ordered text or JSON results. IPv4 and IPv6 addresses are supported.
+and get ordered text or JSON results. IPv4 and IPv6 are supported, including
+scoped IPv6 addresses used by link-local interfaces.
 
 ## Install
 
